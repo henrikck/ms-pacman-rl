@@ -1,10 +1,10 @@
 # Ms. Pac-Man: DQN vs PPO
 
-Deep reinforcement learning agents for Atari **Ms. Pac-Man**, comparing **DQN** and **PPO** from Stable-Baselines3 across four environment settings, with sticky actions, reward shaping and an unseen game mode. Every trained agent is evaluated on the same fixed seeds, and individual games are replayed as annotated GIFs.
+Deep reinforcement learning agents for Atari Ms. Pac-Man, comparing DQN and PPO from Stable-Baselines3 across four environment settings, with sticky actions, reward shaping and an unseen game mode. Every trained agent is evaluated on the same fixed seeds, and individual games are replayed as annotated GIFs.
 
-**[▶ Explore the interactive results](https://henrikck.github.io/ms-pacman-rl/)**
+Results site with charts and game replays: [henrikck.github.io/ms-pacman-rl](https://henrikck.github.io/ms-pacman-rl/)
 
-> Group project in **Data-Driven Software** at NTNU, autumn 2026 (assignment 4).
+> Group project in Data-Driven Software at NTNU, autumn 2026 (assignment 4).
 
 ![Python](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)
 ![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white)
@@ -27,17 +27,17 @@ From the first full experiment round: 100 agents trained for 200,000 steps each 
 
 | Setting | What changes | DQN mean | PPO mean |
 |---|---|---:|---:|
-| **A** Deterministic + bonus | No sticky actions, +500 shaping bonus at 1,000 points | 828 | 124 |
-| **B** Standard | 25 % sticky actions | 1,046 | 190 |
-| **C** Step penalty | Small penalty for every step | 929 | 150 |
-| **D** Unseen game mode | Evaluate the B agents on a different game mode | **1,204** | 286 |
+| A Deterministic + bonus | No sticky actions, +500 shaping bonus at 1,000 points | 828 | 124 |
+| B Standard | 25 % sticky actions | 1,046 | 190 |
+| C Step penalty | Small penalty for every step | 929 | 150 |
+| D Unseen game mode | Evaluate the B agents on a different game mode | 1,204 | 286 |
 
-**What we found**
+### Findings
 
-- **DQN wins every setting**, by 4–7× on mean score.
-- **PPO collapses onto a fixed route.** 47 of 55 PPO agents scored exactly the same in all 200 evaluation episodes. The greedy policy plays one path and the seed barely matters.
-- **DQN generalizes.** Agents trained on B scored *higher* on the unseen game mode than on B itself, and survived about 2.7× longer.
-- **The defaults held up.** In a one-at-a-time hyperparameter sweep, no DQN change beat the defaults. For PPO only 10 epochs per update helped (242 vs 190).
+- DQN had the higher mean score in every setting, by a factor of 4 to 7.
+- PPO tended to settle on one fixed route. 47 of 55 PPO agents scored exactly the same in all 200 evaluation episodes. The greedy policy plays one path and the seed barely matters.
+- DQN agents trained on B scored higher on the unseen game mode than on B itself, and survived about 2.7× longer.
+- In a one-at-a-time hyperparameter sweep, no DQN change beat the defaults. For PPO only 10 epochs per update helped (242 vs 190).
 
 ![Hyperparameter sweep](docs/img/hyperparameters.jpg)
 
@@ -54,9 +54,9 @@ flowchart LR
     EV --> G["gifs.py<br/>annotated replays"]
 ```
 
-- **Environment wrappers** (`envs.py`) add sticky actions, a per-step penalty, maze selection and success/failure/timeout signals on top of `ALE/MsPacman-v5` with 4-frame stacking.
-- **Reproducible evaluation**: every agent plays the same environment seeds, and every episode's actions are recorded, so any game can be replayed frame by frame as a GIF.
-- **Resumable pipeline**: each script skips finished work, and `SMOKE = True` in `config.py` runs a tiny version of everything for testing.
+- `envs.py` adds sticky actions, a per-step penalty, maze selection and success/failure/timeout signals on top of `ALE/MsPacman-v5` with 4-frame stacking.
+- Every agent plays the same environment seeds, and every episode's actions are recorded, so any game can be replayed frame by frame as a GIF.
+- Each script skips finished work, and `SMOKE = True` in `config.py` runs a tiny version of everything for testing.
 
 ## Run it
 
