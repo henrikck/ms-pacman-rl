@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="DQN vs PPO agents on Atari Ms. Pac-Man: results from 100 trained agents and 22,000 evaluation episodes.">
+<title>MsPacman Agent Results</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Press+Start+2P&display=swap">
+<style>
+/* Layout: one narrow arcade-cabinet column; maze-wall borders only on charts and game screens. Single dark look by choice. */
+:root {
+  color-scheme: dark;
+  --bg: #0a0d1f;
+  --panel: #10153a;
+  --wall: #2a3a8f;
+  --fg: #e8ebf8;
+  --muted: #9aa2c8;
+  --pac: #ffd23f;
+  --dqn: #338ced;
+  --ppo: #e76624;
+  --grid: #1d2552;
+  --font-display: "Press Start 2P", ui-monospace, monospace;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+}
+.wrap {
+  max-width: 980px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 64px;
+  display: flex; flex-direction: column; gap: 72px;
+}
+h1, h2, h3 { text-wrap: balance; margin: 0; }
+h2 { font-size: 1.6rem; font-weight: 600; letter-spacing: -0.01em; }
+h3 { font-size: 1.05rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+.eyebrow {
+  font-family: var(--font-data); font-size: 0.75rem; text-transform: uppercase;
+  letter-spacing: 0.12em; color: var(--muted);
+}
+.num { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+section { display: flex; flex-direction: column; gap: 20px; }
+.muted { color: var(--muted); }
+
+/* Hero */
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 40px; align-items: center; padding-top: 56px; }
+.hero h1 {
+  font-family: var(--font-display); font-weight: 400; color: var(--pac);
+  font-size: clamp(1.5rem, 4.6vw, 2.6rem); line-height: 1.3; margin-block: 14px 20px;
+}
+.hero .lead { font-size: 1.1rem; }
+.hero figure { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.screen {
+  border: 3px double var(--wall); border-radius: 8px; padding: 6px; background: #000;
+  display: block; line-height: 0;
+}
+.screen img { width: 100%; height: auto; image-rendering: pixelated; border-radius: 3px; }
+.hero .screen { width: 240px; max-width: 100%; }
+figcaption { font-size: 0.8rem; color: var(--muted); }
+
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.stat { border-top: 2px solid var(--wall); padding-top: 12px; display: flex; flex-direction: column; gap: 4px; }
+.stat .big { font-family: var(--font-data); font-size: 2rem; font-weight: 500; color: var(--pac); line-height: 1.1; }
+.stat .lbl { color: var(--muted); font-size: 0.9rem; }
+
+/* Settings */
+.settings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.setting { background: var(--panel); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.setting .letter { font-family: var(--font-display); color: var(--pac); font-size: 1.1rem; }
+.setting dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 0.85rem; }
+.setting dt { color: var(--muted); }
+.setting dd { margin: 0; font-family: var(--font-data); }
+.note { font-size: 0.9rem; color: var(--muted); }
+
+/* Charts */
+.chart-card { border: 3px double var(--wall); border-radius: 10px; padding: 16px 16px 12px; position: relative; display: flex; flex-direction: column; gap: 10px; }
+.legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 0.85rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.swatch { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.tick-swatch { width: 3px; height: 14px; background: var(--fg); display: inline-block; border-radius: 1px; }
+.chart { width: 100%; overflow-x: auto; }
+.chart svg { display: block; }
+.chart text { font-family: var(--font-body); }
+.tip {
+  position: absolute; pointer-events: none; background: var(--bg); border: 1px solid var(--wall);
+  border-radius: 6px; padding: 8px 10px; font-size: 0.8rem; line-height: 1.45; min-width: 180px; z-index: 5;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.45);
+}
+.tip b { font-weight: 600; }
+.tip .row { display: flex; justify-content: space-between; gap: 14px; }
+.tip .row span:last-child { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+
+.findings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 32px; margin: 0; padding: 0; list-style: none; }
+.findings li { display: flex; flex-direction: column; gap: 4px; }
+.findings li strong { font-weight: 600; }
+
+/* Gallery */
+.controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--wall); border-radius: 999px; padding: 3px; gap: 2px; }
+.seg button {
+  font: inherit; font-size: 0.85rem; background: transparent; color: var(--muted); border: 0;
+  border-radius: 999px; padding: 5px 14px; cursor: pointer;
+}
+.seg button[aria-pressed="true"] { background: var(--wall); color: var(--fg); }
+.seg button:focus-visible, th button:focus-visible, summary:focus-visible { outline: 2px solid var(--pac); outline-offset: 2px; }
+.seg.letters button { font-family: var(--font-display); font-size: 0.7rem; padding: 8px 14px; }
+.games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.game { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.game-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.agent-tag { font-family: var(--font-data); font-size: 0.8rem; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
+.game .screen { max-width: 300px; }
+.game dl { margin: 0; display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 0 22px; font-size: 0.85rem; }
+.game dt { color: var(--muted); font-size: 0.75rem; }
+.game dd { margin: 0; font-family: var(--font-data); }
+
+/* Table */
+details { border-top: 1px solid var(--grid); padding-top: 14px; }
+summary { cursor: pointer; color: var(--muted); font-size: 0.95rem; }
+.table-wrap { overflow-x: auto; margin-top: 14px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.82rem; }
+th, td { padding: 6px 10px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th:nth-child(-n+3), td:nth-child(-n+3) { text-align: left; }
+td { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+th button { font: inherit; font-weight: 600; color: var(--muted); background: none; border: 0; cursor: pointer; padding: 0; }
+th[aria-sort] button { color: var(--fg); }
+footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--grid); padding-top: 18px; }
+
+@media (max-width: 760px) {
+  .hero { grid-template-columns: 1fr; padding-top: 32px; gap: 28px; }
+  .settings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .findings { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+  .stats { grid-template-columns: 1fr; }
+  .settings { grid-template-columns: 1fr; }
+  .games { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="hero">
+    <div>
+      <div class="eyebrow">Data-driven software · Group 41 · Assignment 4</div>
+      <h1>MsPacman<br>DQN vs PPO</h1>
+      <p class="lead">We trained DQN and PPO agents on Atari MsPacman for 200,000 steps each, with five training seeds per configuration. Every agent then played the same 200 evaluation episodes.</p>
+    </div>
+    <figure>
+      <div class="screen"><img src="gifs/D/DQN/DQN_B_s4/best_seed1024.gif" alt="DQN agent playing MsPacman in game mode 1, scoring 4,570 points" width="320" height="452"></div>
+      <figcaption>Best episode overall: DQN, setting D, <span class="num">4,570</span> points</figcaption>
+    </figure>
+  </header>
+
+  <div class="stats" aria-label="Headline numbers">
+    <div class="stat"><span class="big">4 / 4</span><span class="lbl">settings where DQN had the higher mean score</span></div>
+    <div class="stat"><span class="big">22,000</span><span class="lbl">evaluation episodes across 100 trained agents</span></div>
+    <div class="stat"><span class="big">47 / 55</span><span class="lbl">PPO agents that scored exactly the same in all 200 episodes</span></div>
+  </div>
+
+  <section aria-labelledby="h-settings">
+    <div class="eyebrow">Setup</div>
+    <h2 id="h-settings">Four environment settings</h2>
+    <div class="settings">
+      <div class="setting">
+        <span class="letter">A</span><h3>Deterministic + bonus</h3>
+        <dl><dt>Sticky</dt><dd>0%</dd><dt>Shaping</dt><dd>+500 at 1,000 pts</dd><dt>Mode</dt><dd>0</dd></dl>
+      </div>
+      <div class="setting">
+        <span class="letter">B</span><h3>Standard</h3>
+        <dl><dt>Sticky</dt><dd>25%</dd><dt>Shaping</dt><dd>none</dd><dt>Mode</dt><dd>0</dd></dl>
+      </div>
+      <div class="setting">
+        <span class="letter">C</span><h3>Step penalty</h3>
+        <dl><dt>Sticky</dt><dd>25%</dd><dt>Shaping</dt><dd>−0.5 per step</dd><dt>Mode</dt><dd>0</dd></dl>
+      </div>
+      <div class="setting">
+        <span class="letter">D</span><h3>Unseen game mode</h3>
+        <dl><dt>Sticky</dt><dd>25%</dd><dt>Shaping</dt><dd>none</dd><dt>Mode</dt><dd>1</dd></dl>
+      </div>
+    </div>
+    <p class="note">Sticky actions repeat the previous action with the given probability. Reward shaping applies only during training. In setting A, a training episode ends once the agent reaches 1,000 points. Setting D is evaluation only and uses the agents trained on B. Evaluation always counts the raw game score with a greedy policy on environment seeds 1000–1199. A score of 1,000 or more counts as a success.</p>
+  </section>
+
+  <section aria-labelledby="h-main">
+    <div class="eyebrow">Part 2</div>
+    <h2 id="h-main">Mean evaluation score by setting</h2>
+    <p class="muted">Each dot is one training seed, averaged over its 200 evaluation episodes. The bar marks the mean of the five seeds.</p>
+    <div class="chart-card">
+      <div class="legend"><span><i class="swatch" style="background:var(--dqn)"></i>DQN</span><span><i class="swatch" style="background:var(--ppo)"></i>PPO</span><span><i class="tick-swatch"></i>Mean of 5 seeds</span></div>
+      <div class="chart" id="chart-main"></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-hp">
+    <div class="eyebrow">Part 3</div>
+    <h2 id="h-hp">One hyperparameter changed at a time</h2>
+    <p class="muted">Trained and evaluated on setting B. Defaults: DQN learning rate 1e-4, γ 0.99, exploration fraction 0.3. PPO learning rate 2.5e-4, γ 0.99, entropy coefficient 0.01, 4 epochs.</p>
+    <div class="chart-card">
+      <div class="legend"><span><i class="swatch" style="background:var(--dqn)"></i>DQN</span><span><i class="swatch" style="background:var(--ppo)"></i>PPO</span><span><i class="tick-swatch"></i>Mean of 5 seeds</span></div>
+      <div class="chart" id="chart-hp"></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-find">
+    <div class="eyebrow">Takeaways</div>
+    <h2 id="h-find">What we found</h2>
+    <ul class="findings">
+      <li><strong>DQN wins every setting.</strong><span class="muted">DQN averaged 829 to 1,204 points per setting. PPO averaged 124 to 286, and no PPO agent reached a success in settings A to C.</span></li>
+      <li><strong>PPO locks into a fixed route.</strong><span class="muted">47 of the 55 PPO agents scored exactly the same in all 200 episodes, often 60, 70 or 210 points. The greedy policy plays one path and the seed barely matters.</span></li>
+      <li><strong>DQN transfers to the unseen mode.</strong><span class="muted">Agents trained on B scored higher on game mode 1 (mean 1,204) than on B itself (1,046), and their episodes ran about 2.7 times longer.</span></li>
+      <li><strong>The defaults held up.</strong><span class="muted">No single DQN change beat the default settings on mean score. For PPO, only 10 epochs per update came out ahead (242 vs 190), with large spread between seeds.</span></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="h-gal">
+    <div class="eyebrow">Replays</div>
+    <h2 id="h-gal">Watch the best agents play</h2>
+    <p class="muted">The highest-scoring DQN and PPO agent in each setting, replayed on the same seeds as in the evaluation.</p>
+    <div class="controls">
+      <div class="seg letters" role="group" aria-label="Setting" id="seg-setting"></div>
+      <div class="seg" role="group" aria-label="Episode" id="seg-label"></div>
+    </div>
+    <div class="games" id="games"></div>
+    <details>
+      <summary>All 110 evaluations as a table</summary>
+      <div class="table-wrap"><table id="runs-table"></table></div>
+    </details>
+  </section>
+
+  <footer>Group 41 · Datadrevet programvare. Agents from Stable-Baselines3 on <span class="num">ALE/MsPacman-v5</span>. Numbers from <a href="gifs/runs.csv"><span class="num">runs.csv</span></a>. Code on <a href="https://github.com/henrikck/ms-pacman-rl">GitHub</a>.</footer>
+</div>
+
+<script src="results-data.js"></script>
+<script>
+(function () {
+  const { runs, gallery } = window.RESULTS;
+  const fmt = (v, d = 0) => Number(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length;
+  const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs = {}, parent) => {
+    const e = document.createElementNS(SVGNS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  };
+  const overrideOf = (r) => {
+    const m = r.run.match(/^(?:DQN|PPO)_[ABC]_(.+)_s\d$/);
+    return m ? m[1] : "baseline";
+  };
+
+  // ---- Dot plot -----------------------------------------------------
+  // groups: [{title, rows: [{label, agent, runs, strong}]}]
+  function dotPlot(host, groups, xmax, step) {
+    const card = host.closest(".chart-card");
+    const tip = document.createElement("div");
+    tip.className = "tip"; tip.hidden = true; card.appendChild(tip);
+
+    function draw() {
+      host.innerHTML = "";
+      const W = Math.max(340, host.clientWidth);
+      const narrow = W < 560;
+      const L = narrow ? 112 : 170, R = narrow ? 52 : 70, T = 8, rowH = 30, groupH = 30, axisH = 30;
+      const nRows = groups.reduce((s, g) => s + g.rows.length, 0);
+      const H = T + groups.length * groupH + nRows * rowH + axisH;
+      const x = (v) => L + (v / xmax) * (W - L - R);
+      const svg = el("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img" }, host);
+      const plotBottom = H - axisH + 4;
+
+      // grid + axis
+      for (let v = 0; v <= xmax; v += step) {
+        el("line", { x1: x(v), x2: x(v), y1: T, y2: plotBottom, stroke: css("--grid"), "stroke-width": 1 }, svg);
+        const t = el("text", { x: x(v), y: plotBottom + 18, "text-anchor": "middle", fill: css("--muted"), "font-size": 11 }, svg);
+        t.textContent = fmt(v);
+      }
+      const ax = el("text", { x: W - R, y: plotBottom + 18, "text-anchor": "start", dx: 8, fill: css("--muted"), "font-size": 11 }, svg);
+      ax.textContent = "points";
+
+      let y = T;
+      groups.forEach((g) => {
+        const gt = el("text", { x: 0, y: y + 20, fill: css("--pac"), "font-size": 11, "font-family": css("--font-display") }, svg);
+        gt.textContent = g.title;
+        y += groupH;
+        g.rows.forEach((row) => {
+          const cy = y + rowH / 2;
+          const lab = el("text", { x: 12, y: cy + 4, fill: row.strong ? css("--fg") : css("--muted"), "font-size": 13, "font-weight": row.strong ? 600 : 400 }, svg);
+          lab.textContent = row.label;
+          const m = mean(row.runs.map((r) => r.mean));
+          el("line", { x1: x(0), x2: x(xmax), y1: cy, y2: cy, stroke: css("--grid"), "stroke-width": 1, "stroke-dasharray": "2 4" }, svg);
+          el("rect", { x: x(m) - 1.5, y: cy - 9, width: 3, height: 18, rx: 1.5, fill: css("--fg") }, svg);
+          const mt = el("text", { x: W - R + 8, y: cy + 4, fill: css("--fg"), "font-size": 12, "font-family": css("--font-data") }, svg);
+          mt.textContent = fmt(m);
+          const color = css(row.agent === "DQN" ? "--dqn" : "--ppo");
+          // stack identical values slightly so every seed stays visible
+          const seen = {};
+          row.runs.forEach((r) => {
+            const k = Math.round(r.mean);
+            const n = (seen[k] = (seen[k] || 0) + 1) - 1;
+            const dy = n === 0 ? 0 : (n % 2 ? -1 : 1) * Math.ceil(n / 2) * 5;
+            const c = el("circle", { cx: x(r.mean), cy: cy + dy, r: 5, fill: color, stroke: css("--bg"), "stroke-width": 2 }, svg);
+            const hit = el("circle", { cx: x(r.mean), cy: cy + dy, r: 11, fill: "transparent", tabindex: 0 }, svg);
+            const show = () => {
+              c.setAttribute("r", 7);
+              tip.innerHTML = `<b>${r.run}</b> <span class="muted">on ${r.ev}</span>
+                <div class="row"><span>Mean ± std</span><span>${fmt(r.mean, 1)} ± ${fmt(r.std, 1)}</span></div>
+                <div class="row"><span>Median</span><span>${fmt(r.med)}</span></div>
+                <div class="row"><span>Min – max</span><span>${fmt(r.min)} – ${fmt(r.max)}</span></div>
+                <div class="row"><span>Success rate</span><span>${fmt(r.succ * 100)}%</span></div>
+                <div class="row"><span>Mean length</span><span>${fmt(r.len)} steps</span></div>`;
+              tip.hidden = false;
+              const hr = host.getBoundingClientRect(), cr = card.getBoundingClientRect();
+              const px = hr.left - cr.left + x(r.mean) - host.scrollLeft, py = hr.top - cr.top + cy;
+              const tw = tip.offsetWidth;
+              let left = px + 14;
+              if (left + tw > card.clientWidth - 8) left = px - tw - 14;
+              tip.style.left = Math.max(8, left) + "px";
+              tip.style.top = (py - 20) + "px";
+            };
+            const hide = () => { c.setAttribute("r", 5); tip.hidden = true; };
+            hit.addEventListener("mouseenter", show); hit.addEventListener("focus", show);
+            hit.addEventListener("mouseleave", hide); hit.addEventListener("blur", hide);
+            hit.addEventListener("click", show);
+          });
+          y += rowH;
+        });
+      });
+    }
+    draw();
+    let w = host.clientWidth;
+    new ResizeObserver(() => { if (host.clientWidth !== w) { w = host.clientWidth; draw(); } }).observe(host);
+  }
+
+  // ---- Part 2: settings ----------------------------------------------
+  const base = runs.filter((r) => overrideOf(r) === "baseline");
+  const settingNames = { A: "A  DETERMINISTIC + BONUS", B: "B  STANDARD", C: "C  STEP PENALTY", D: "D  UNSEEN MODE (TRAINED ON B)" };
+  const mainGroups = ["A", "B", "C", "D"].map((s) => ({
+    title: settingNames[s],
+    rows: ["DQN", "PPO"].map((a) => ({ label: a, agent: a, strong: true, runs: base.filter((r) => r.ev === s && r.agent === a) })),
+  }));
+  dotPlot(document.getElementById("chart-main"), mainGroups, 1600, 400);
+
+  // ---- Part 3: hyperparameters ---------------------------------------
+  const prettyOverride = (o) => o === "baseline" ? "defaults" : o
+    .replace("learning_rate_", "learning rate ").replace("exploration_fraction_", "exploration ")
+    .replace("gamma_", "γ ").replace("ent_coef_", "entropy coef ").replace("n_epochs_", "epochs ");
+  const onB = runs.filter((r) => r.ev === "B");
+  const hpGroups = ["DQN", "PPO"].map((a) => {
+    const byO = {};
+    onB.filter((r) => r.agent === a).forEach((r) => (byO[overrideOf(r)] ||= []).push(r));
+    const rows = Object.entries(byO).map(([o, rs]) => ({ label: prettyOverride(o), agent: a, strong: o === "baseline", runs: rs, m: mean(rs.map((r) => r.mean)) }));
+    rows.sort((p, q) => q.m - p.m);
+    return { title: a, rows };
+  });
+  dotPlot(document.getElementById("chart-hp"), hpGroups, 1400, 200);
+
+  // ---- Gallery -------------------------------------------------------
+  const state = { s: "D", label: "best" };
+  const segS = document.getElementById("seg-setting"), segL = document.getElementById("seg-label");
+  const mkSeg = (host, items, key) => items.forEach(([v, text]) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = text; b.dataset.v = v; b.id = `seg-${key}-${v}`;
+    b.addEventListener("click", () => { state[key] = v; renderGallery(); });
+    host.appendChild(b);
+  });
+  mkSeg(segS, [["A", "A"], ["B", "B"], ["C", "C"], ["D", "D"]], "s");
+  mkSeg(segL, [["best", "Best episode"], ["median", "Median"], ["worst", "Worst"]], "label");
+  const gamesEl = document.getElementById("games");
+
+  function renderGallery() {
+    segS.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === state.s));
+    segL.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === state.label));
+    gamesEl.innerHTML = "";
+    ["DQN", "PPO"].forEach((a) => {
+      const ep = gallery.find((g) => g.s === state.s && g.a === a && g.label === state.label);
+      const run = runs.find((r) => r.ev === state.s && r.run === ep.run);
+      const div = document.createElement("div");
+      div.className = "game";
+      div.innerHTML = `
+        <div class="game-head">
+          <span class="agent-tag"><i class="swatch" style="background:var(--${a.toLowerCase()})"></i>${a}</span>
+          <span class="num muted" style="font-size:.8rem">${ep.run}</span>
+        </div>
+        <div class="screen"><img src="${ep.gif}" alt="${a} agent ${ep.run}, ${ep.label} episode in setting ${ep.s}, score ${fmt(ep.score)}" width="320" height="452" loading="lazy"></div>
+        <dl>
+          <div><dt>Score</dt><dd>${fmt(ep.score)}</dd></div>
+          <div><dt>Steps</dt><dd>${fmt(ep.len)}</dd></div>
+          <div><dt>Run mean</dt><dd>${fmt(run.mean, 1)}</dd></div>
+        </dl>
+        <span class="muted" style="font-size:.8rem">Seed ${ep.seed}</span>`;
+      gamesEl.appendChild(div);
+    });
+  }
+  renderGallery();
+
+  // ---- Table ---------------------------------------------------------
+  const cols = [
+    ["ev", "Eval"], ["agent", "Agent"], ["run", "Run"], ["mean", "Mean"], ["std", "Std"],
+    ["med", "Median"], ["max", "Max"], ["succ", "Success"], ["len", "Length"],
+  ];
+  const table = document.getElementById("runs-table");
+  let sortKey = "mean", sortDir = -1;
+  function renderTable() {
+    const rows = [...runs].sort((p, q) => {
+      const a = p[sortKey], b = q[sortKey];
+      return (typeof a === "number" ? a - b : String(a).localeCompare(String(b))) * sortDir;
+    });
+    table.innerHTML = `<thead><tr>${cols.map(([k, t]) =>
+      `<th ${k === sortKey ? `aria-sort="${sortDir < 0 ? "descending" : "ascending"}"` : ""}><button type="button" data-k="${k}">${t}${k === sortKey ? (sortDir < 0 ? " ↓" : " ↑") : ""}</button></th>`).join("")}</tr></thead>
+      <tbody>${rows.map((r) => `<tr><td>${r.ev}</td><td>${r.agent}</td><td>${r.run}</td><td>${fmt(r.mean, 1)}</td><td>${fmt(r.std, 1)}</td><td>${fmt(r.med)}</td><td>${fmt(r.max)}</td><td>${fmt(r.succ * 100)}%</td><td>${fmt(r.len)}</td></tr>`).join("")}</tbody>`;
+    table.querySelectorAll("th button").forEach((b) => b.addEventListener("click", () => {
+      const k = b.dataset.k;
+      sortDir = k === sortKey ? -sortDir : (typeof runs[0][k] === "number" ? -1 : 1);
+      sortKey = k; renderTable();
+    }));
+  }
+  renderTable();
+})();
+</script>
+</body>
+</html>

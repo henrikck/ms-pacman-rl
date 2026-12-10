@@ -1,0 +1,11 @@
+__pycache__/
+.env
+.venv
+.vscode
+.DS_Store
+CLAUDE.local.md
+
+datasets
+images
+out/
+runs*/
